@@ -83,9 +83,11 @@ export default function Library() {
 
   return <main className="subpage"><Header compact/><AccountGreeting/>
     <section className="library-hero"><span className="eyebrow green">Resource library</span><h1>Find the right Learning Activity Sheet</h1><p>Browse resources arranged clearly by learning area and term.</p><div className="search-box"><span>⌕</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search for a topic, grade, term, or keyword..."/></div></section>
-    <RecentLasActivity />
     <section className="library-content">
+      <div className="library-sidebar">
       <aside><strong>Filter resources</strong><label>Learning area<select value={subject} onChange={(event) => setSubject(event.target.value)}>{subjects.map((option) => <option key={option}>{option}</option>)}</select></label><label>Grade level<select value={grade} onChange={(event) => setGrade(event.target.value)}>{grades.map((option) => <option key={option}>{option}</option>)}</select></label><label>Term<select value={term} onChange={(event) => setTerm(event.target.value)}><option>All terms</option>{availableTerms.map((option) => <option key={option}>{option}</option>)}</select></label><button className="btn soft" onClick={clearFilters}>Clear filters</button><button className="btn soft" disabled={loading} onClick={() => setRefresh((value) => value + 1)}>{loading ? "Refreshing…" : "Refresh resources"}</button></aside>
+      <RecentLasActivity />
+      </div>
       <div className="results"><div className="results-head"><div><strong>{error ? "Counts unavailable" : loading && !uploaded.length ? "Loading resources…" : `${filtered.length} resources`}</strong><span> · {grade} · {term}</span>{!error && uploaded.length > 0 && <small className="library-sync-note">● {uploaded.length} administrator upload{uploaded.length === 1 ? "" : "s"} synced · refreshes every 30 seconds</small>}</div><span className="alphabetical-sort">A–Z by subject</span></div>
         {error && <p className="area-upload-error" role="alert">{error}</p>}
         {loading && !uploaded.length && <p role="status">Loading learning resources…</p>}
