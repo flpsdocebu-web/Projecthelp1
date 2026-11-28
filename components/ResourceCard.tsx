@@ -8,7 +8,7 @@ type Resource = { id?: string; grade: string; subject: string; title: string; pa
 type PdfPage = { getViewport: (options: { scale: number }) => { width: number; height: number }; render: (options: { canvasContext: CanvasRenderingContext2D; viewport: { width: number; height: number } }) => { promise: Promise<void> } };
 type PdfDocument = { numPages: number; getPage: (page: number) => Promise<PdfPage> };
 
-export default function ResourceCard({ item }: { item: Resource }) {
+export default function ResourceCard({ item, autoPreview = false, previewOnly = false }: { item: Resource; autoPreview?: boolean; previewOnly?: boolean }) {
   const [preview, setPreview] = useState(false);
   const [loading, setLoading] = useState(false);
   const [actionBusy, setActionBusy] = useState<"print" | "download" | "">("");
@@ -20,6 +20,7 @@ export default function ResourceCard({ item }: { item: Resource }) {
   const [zoom, setZoom] = useState(1);
   const [downloadUrl, setDownloadUrl] = useState("");
   const documentRef = useRef<PdfDocument | null>(null);
+  const autoOpened = useRef(false);
   const leftCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const rightCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -40,7 +41,7 @@ export default function ResourceCard({ item }: { item: Resource }) {
   }
 
   function recordActivity(action: "download" | "print" | "preview") {
-    if (item.id) fetch("/api/activity", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ resourceId: item.id, action }) }).catch(() => {});
+    if (item.id) fetch("/api/activity", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ resourceId: item.id, action }) }).then((response) => { if (response.ok) window.dispatchEvent(new Event("las-activity-recorded")); }).catch(() => {});
   }
 
   async function requireLogin() {
@@ -53,6 +54,10 @@ export default function ResourceCard({ item }: { item: Resource }) {
       sendToLogin();
     }
   }
+
+  useEffect(() => {
+    if (autoPreview && !autoOpened.current) { autoOpened.current = true; void requireLogin(); }
+  }, [autoPreview]);
 
   async function downloadPdf() {
     setActionBusy("download");
@@ -214,5 +219,5 @@ export default function ResourceCard({ item }: { item: Resource }) {
 
   const viewer = preview ? <div className="modal-backdrop pdf-flipbook-backdrop" role="dialog" aria-modal="true" onMouseDown={(event) => { if (event.target === event.currentTarget) setPreview(false); }}><div className="preview-modal pdf-flipbook-modal"><div className="modal-head"><div><strong>{item.title}</strong><small>{loading ? "Opening PDF…" : error ? "PDF unavailable" : `PDF preview · ${pages} page${pages === 1 ? "" : "s"}`}</small></div><button onClick={() => setPreview(false)} aria-label="Close">×</button></div><div className="flipbook real-flipbook">{loading ? <div className="pdf-loading">Loading PDF…</div> : error ? <div className="pdf-error"><strong>Unable to display this PDF</strong><span>{error}</span></div> : <><button className="page-arrow previous" disabled={page <= 1} onClick={() => turn("previous")} aria-label="Previous page">‹</button><div className={`book-spread ${page === 1 ? "cover-only" : "open-book"} ${turning ? `turn-${turning}` : ""}`}>{page > 1 && <div className="pdf-page left-page"><canvas ref={leftCanvasRef} /><span className="sheet-page-number">{page - 1}</span></div>}<div className="pdf-page right-page"><canvas ref={rightCanvasRef} /><span className="sheet-page-number">{page}</span></div></div><button className="page-arrow next" disabled={page >= pages} onClick={() => turn("next")} aria-label="Next page">›</button><div className="page-count">{page === 1 ? `Page 1 of ${pages}` : `Pages ${page - 1}–${page} of ${pages}`}</div></>}</div><div className="modal-actions"><button className="btn ghost dark" disabled={loading || actionBusy === "print"} onClick={printPdf}>{actionBusy === "print" ? "Preparing…" : "Print all PDF pages"}</button><button className="btn primary" disabled={loading || actionBusy === "download"} onClick={downloadPdf}>{actionBusy === "download" ? "Preparing…" : "Download PDF"}</button></div></div></div> : null;
 
-  return <><article className="resource-card"><ResourceCover item={item} /><div className="resource-body"><div className="tag-row"><span className="tag">{item.subject}</span><span>{item.uploaded ? "PDF" : `${item.pages} pages`}</span></div><h3>{item.title}</h3><p>Curriculum-aligned activity sheet with guided exercises and learner-friendly instructions.</p><div className="resource-actions"><button className="btn soft" onClick={requireLogin}>Preview</button><button className="btn ghost dark" disabled={actionBusy === "print"} onClick={printPdf}>Print</button><button className="icon-btn" title="Download PDF" aria-label={`Download ${item.title}`} disabled={actionBusy === "download"} onClick={downloadPdf}>⇩</button></div>{error && !preview && <small className="resource-action-error">{error}</small>}</div></article>{viewer ? createPortal(viewer, document.body) : null}</>;
+  return <>{!previewOnly && <article className="resource-card"><ResourceCover item={item} /><div className="resource-body"><div className="tag-row"><span className="tag">{item.subject}</span><span>{item.uploaded ? "PDF" : `${item.pages} pages`}</span></div><h3>{item.title}</h3><p>Curriculum-aligned activity sheet with guided exercises and learner-friendly instructions.</p><div className="resource-actions"><button className="btn soft" onClick={requireLogin}>Preview</button><button className="btn ghost dark" disabled={actionBusy === "print"} onClick={printPdf}>Print</button><button className="icon-btn" title="Download PDF" aria-label={`Download ${item.title}`} disabled={actionBusy === "download"} onClick={downloadPdf}>⇩</button></div>{error && !preview && <small className="resource-action-error">{error}</small>}</div></article>}{viewer ? createPortal(viewer, document.body) : null}</>;
 }

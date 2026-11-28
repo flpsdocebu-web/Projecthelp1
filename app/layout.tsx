@@ -26,6 +26,7 @@ import "./learning-area-uploads.css";
 import "./resource-cover.css";
 import "./password-reset.css";
 import "./las-thumbnail.css";
+import "./recent-las-activity.css";
 
 export const metadata: Metadata = {
   title: "Flexible Learning Program | SDO Cebu Province",
