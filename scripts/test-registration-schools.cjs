@@ -15,8 +15,8 @@ assert.equal(catalog.source,'list of schools - Updated.xlsx');
 assert.equal(catalog.schools.length,1146);
 assert.equal(new Set(catalog.schools.map(row=>row.key)).size,1146);
 const available=catalog.schools.filter(row=>district.officialDistrict(row.district||'')&&row.schoolName.trim()&&row.schoolId.trim());
-assert.equal(available.length,1143);
-assert.equal(catalog.schools.filter(row=>!row.district).length,2);
+assert.equal(available.length,1144);
+assert.equal(catalog.schools.filter(row=>!row.district).length,1);
 assert.equal(catalog.schools.filter(row=>!row.schoolName.trim()).length,1);
 assert.equal(district.CEBU_DISTRICTS.length,58);
 let options=0;
@@ -26,10 +26,14 @@ for(const name of district.CEBU_DISTRICTS){
   options+=schools.length;
   for(const school of schools){assert.equal(school.district,name);assert.equal(registry.selectedRegistrationSchool(school.key,name).schoolId,school.schoolId);}
 }
-assert.equal(options,1143);
+assert.equal(options,1144);
 assert.equal(registry.registrationSchoolsForDistrict('Not a district').length,0);
 assert.equal(registry.selectedRegistrationSchool('school-row-262','Bantayan II'),null); // Blank school name.
-assert.equal(registry.selectedRegistrationSchool('school-row-372','Carmen'),null); // Missing source district.
+const lanipga=registry.selectedRegistrationSchool('school-row-372','Carmen');
+assert.equal(lanipga.schoolName,'Lanipga National High School');
+assert.equal(lanipga.schoolId,'306411');
+assert.equal(registry.registrationSchoolsForDistrict('Carmen').filter(s=>s.schoolId==='306411').length,1);
+assert.equal(registry.selectedRegistrationSchool('school-row-372','Compostela'),null);
 assert.equal(registry.registrationSchoolsForDistrict('Minglanilla II').filter(s=>s.schoolId==='302969').length,2);
 assert.equal(registry.registrationSchoolsForDistrict('San Remigio II').filter(s=>s.schoolId==='502824').length,2);
 assert.ok(registry.registrationSchoolsForDistrict('Minglanilla 2').length>0);
@@ -43,6 +47,8 @@ assert.equal(registry.selectedRegistrationSchool(sample.key,'Carmen'),null);
   const result=await catalogRoute.GET(new Request('https://example.test/api/school-catalog?district=Compostela'));
   assert.equal(result.status,200);assert.ok(result.body.schools.length>0);assert.equal(result.headers['Cache-Control'],'no-store');
   assert.ok(result.body.schools.every(s=>s.district==='Compostela'));
+  const carmen=await catalogRoute.GET(new Request('https://example.test/api/school-catalog?district=Carmen'));
+  assert.equal(carmen.body.schools.filter(s=>s.schoolId==='306411'&&s.schoolName==='Lanipga National High School').length,1);
   const writes=[];let duplicate=false;
   const registration=load('app/api/auth/register/route.ts',{
     'next/server':{NextResponse:{json}},
@@ -72,5 +78,11 @@ assert.equal(registry.selectedRegistrationSchool(sample.key,'Carmen'),null);
     assert.equal(writes[0].values[7],school.schoolName);
   }
   duplicate=true;assert.equal((await registration.POST(request(input))).status,409);
-  console.log('Registration checks passed: 1,146 source rows, 1,143 selectable schools in all 58 districts, duplicate-ID choices preserved, incomplete rows retained, canonical school details, school and student accounts, LRN validation, and rejected tampering.');
+  duplicate=false;
+  for(const role of ['school','student']){
+    writes.length=0;
+    const saved=await registration.POST(request({...input,role,lrn:'123456789012',district:'Carmen',schoolKey:lanipga.key,schoolName:lanipga.schoolName,schoolId:lanipga.schoolId}));
+    assert.equal(saved.status,201);assert.equal(writes[0].values[6],'Carmen');assert.equal(writes[0].values[7],'Lanipga National High School');assert.equal(writes[0].values[8],'306411');
+  }
+  console.log('Registration checks passed: 1,146 source rows, 1,144 selectable entries in all 58 districts, Lanipga NHS under Carmen in both account types, duplicate-ID choices preserved, incomplete rows retained, canonical details and rejected tampering.');
 })().catch(error=>{console.error(error);process.exitCode=1;});
